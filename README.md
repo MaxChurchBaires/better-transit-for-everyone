@@ -6,7 +6,7 @@ An interactive proposal for navigation apps that share streets out between drive
 
 ## Start here
 
-Open the [presentation]([index.html](https://maxchurchbaires.github.io/better-transit-for-everyone/)). It has 14 short chapters, and most have a simulation you can change.
+Open the [[presentation](https://maxchurchbaires.github.io/better-transit-for-everyone/)]. It has 14 short chapters, and most have a simulation you can change.
 
 ## What is in this repository
 
