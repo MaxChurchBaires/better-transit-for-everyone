@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Tránsito simulator</title>
+<meta name="description" content="Twelve traffic situations you can change: routing, braking alerts, crash response, parking and more.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1f24);--ink:light-dark(#1b1e23,#eef0f3);--soft:light-dark(#5a616b,#aab1bc);--line:light-dark(#dfe2e6,#383d45);--fill:light-dark(#f1f3f5,#2a2e35);--blue:light-dark(#1558e0,#7fabff);--onblue:light-dark(#fff,#0d1b36);--red:light-dark(#c3261b,#ff8d82)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,p{margin:0}
+</style></head><body>
+<style>
+#app{height:100%;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+#map{position:relative;overflow:hidden;background:#e9ecef}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#nav{position:absolute;top:12px;left:12px;right:12px;max-width:440px;background:#0b4f45;color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:14px;align-items:center;box-shadow:0 2px 8px #0004}
+#nav svg{flex:none;width:34px;height:34px}#nav b{display:block;font-size:19px;line-height:1.2}#nav span{font-size:14px}
+#nav.alert{background:#a81d13}
+#play{position:absolute;right:12px;bottom:12px;width:48px;height:48px;border-radius:50%;border:0;background:var(--bg);box-shadow:0 1px 6px #0005;display:grid;place-items:center}
+#key{position:absolute;left:12px;bottom:12px;background:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px;box-shadow:0 1px 5px #0004}
+#key i{display:inline-block;width:14px;height:5px;border-radius:3px;margin:0 5px 2px 8px}#key i:first-child{margin-left:0}
+#panel{background:var(--bg);display:flex;flex-direction:column;max-height:56vh;box-shadow:0 -2px 12px #0003;z-index:1}
+#home{padding:12px 16px 0;color:var(--blue);font-weight:600;font-size:15px}
+#groups{margin:10px 14px 0;flex:none}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 14px 10px;border-bottom:1px solid var(--line);flex:none}
+#tabs button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:none;font-weight:600;font-size:15px}
+#tabs [aria-pressed=true]{background:var(--blue);color:var(--onblue);border-color:var(--blue)}
+#body{overflow-y:auto;padding:14px 16px 20px;display:grid;gap:14px;align-content:start}
+h1{font-size:15px;font-weight:700}h2{font-size:21px;line-height:1.2}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill);border-radius:12px;padding:3px}
+.seg button{min-height:44px;border:0;border-radius:10px;background:none;font-weight:600;font-size:15px;padding:4px 6px;line-height:1.15}
+.seg [aria-pressed=true]{background:var(--bg);box-shadow:0 1px 4px #0004;color:var(--blue)}
+.cmp{display:grid;gap:8px}.cmp div{display:grid;grid-template-columns:102px 1fr 82px;gap:8px;align-items:center;font-size:15px}
+.cmp i{display:block;height:20px;border-radius:5px;background:var(--soft);transition:width .4s}.cmp .on i{background:var(--blue)}.cmp b{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.big{font-size:32px;font-weight:700;line-height:1.05;color:var(--blue)}
+.soft{color:var(--soft);font-size:14px}
+label{display:grid;gap:2px;font-weight:600;font-size:15px}label span{display:flex;justify-content:space-between}
+input[type=range]{width:100%;height:36px;accent-color:var(--blue);margin:0}
+.dots{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}.dots i{height:22px;border-radius:5px;background:var(--fill);border:1px solid var(--line)}.dots .p{background:var(--blue);border-color:var(--blue)}
+.pp{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 0;min-height:56px}
+.pp>i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:var(--fill)}.pp[aria-pressed=true]>i{background:var(--blue);color:var(--onblue)}
+.pp b{display:block;font-size:15px}.pp em{font-style:normal;font-weight:600;font-size:14px;color:var(--blue)}
+@media(min-width:680px){#app{grid-template:minmax(0,1fr)/340px minmax(0,1fr)}#panel{order:-1;max-height:none;height:100%;box-shadow:2px 0 12px #0002}#tabs{flex-wrap:wrap}#body{padding:18px 20px 28px;gap:18px}}
+@media(min-width:1000px){#app{grid-template-columns:400px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main id="app">
+<section id="map" aria-label="Simulation map"><canvas id="cv" role="img" aria-label="Fictional map with streets coloured by traffic and moving cars"></canvas>
+<div id="nav" aria-live="polite"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path id="arrow" d="M17 30V6M7 15L17 5l10 10"/></svg><p><b id="n1"></b><span id="n2"></span></p></div>
+<div id="key"><i style="background:#3a9d6b"></i>clear<i style="background:#e79a1c"></i>slow<i style="background:#c3261b"></i>jammed</div>
+<button id="play" aria-label="Pause animation"></button></section>
+<section id="panel"><a id="home" href="index.html">Back to the presentation</a><div id="groups" class="seg"></div><nav id="tabs" aria-label="Situations"></nav><div id="body"></div></section>
+</main>
+<script>
+{
+// Modelo de tránsito: red de 6x8 cruces, tiempos BPR, asignación por promedios sucesivos.
+const COLS=6,ROWS=8,KM=.5,N=COLS*ROWS,id=(c,r)=>r*COLS+c;
+const edges=[],out=Array.from({length:N},()=>[]);
+function link(a,b,av){for(const[x,y]of[[a,b],[b,a]]){const v=av?45:28;out[x].push(edges.length);edges.push({a:x,b:y,av,t0:KM/v*60,cap:av?1700:800})}}
+for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){if(c<COLS-1)link(id(c,r),id(c+1,r),r===6||r===1);if(r<ROWS-1)link(id(c,r),id(c,r+1),c===2)}
+const OD=[[id(2,7),id(2,0),1170],[id(1,7),id(3,0),810],[id(3,7),id(1,0),720],[id(0,6),id(4,1),540],[id(4,7),id(2,1),630],[id(5,6),id(0,1),450]];
+const time=(e,v)=>e.t0*(1+.15*(v/e.cap)**4),marg=(e,v)=>e.t0*(1+.75*(v/e.cap)**4);
+function path(s,t,w){const d=Array(N).fill(1/0),p=Array(N).fill(-1),done=Array(N).fill(0);d[s]=0;
+ for(;;){let u=-1;for(let i=0;i<N;i++)if(!done[i]&&d[i]<1/0&&(u<0||d[i]<d[u]))u=i;if(u<0||u===t)break;done[u]=1;
+  for(const k of out[u]){const e=edges[k];if(d[u]+w[k]<d[e.b]-1e-9){d[e.b]=d[u]+w[k];p[e.b]=k}}}
+ const r=[];for(let x=t;x!==s;x=edges[p[x]].a)r.unshift(p[x]);return r}
+// share = fracción de autos que sigue la ruta colectiva; el resto elige lo más rápido para sí
+function assign(share,iters=500){const f=OD.map(()=>[new Map,new Map]);let v=Array(edges.length).fill(0);
+ for(let n=1;n<=iters;n++){const w=[edges.map((e,k)=>time(e,v[k])),edges.map((e,k)=>marg(e,v[k]))],a=1/n;
+  OD.forEach(([s,t,q],i)=>[1-share,share].forEach((m,j)=>{const M=f[i][j];for(const[k,x]of M)M.set(k,x*(1-a));const key=path(s,t,w[j]).join();M.set(key,(M.get(key)||0)+a*q*m)}));
+  v.fill(0);f.flat().forEach(M=>M.forEach((x,key)=>key.split(',').forEach(k=>v[k]+=x)))}
+ const T=edges.map((e,k)=>time(e,v[k])),len=key=>key.split(',').reduce((s,k)=>s+T[k],0);
+ const routes=[];f.forEach((g,i)=>g.forEach((M,j)=>M.forEach((x,key)=>{if(x>OD[i][2]*.004)routes.push({od:i,col:j,flow:x,e:key.split(',').map(Number),t:len(key)})})));
+ const q=OD.reduce((s,o)=>s+o[2],0),free=edges.map(e=>e.t0);
+ const avg=v.reduce((s,x,k)=>s+x*T[k],0)/q,base=OD.reduce((s,o)=>s+o[2]*path(o[0],o[1],free).reduce((z,k)=>z+free[k],0),0)/q;
+ const odAvg=OD.map((o,i)=>{let a=0,b=0;f[i].forEach(M=>M.forEach((x,key)=>{a+=x*len(key);b+=x}));return a/b});
+ return{v,T,routes,avg,base,odAvg,max:Math.max(...v.map((x,k)=>x/edges[k].cap)),over:v.filter((x,k)=>x>edges[k].cap).length}}
+
+// Frenada en cadena: 60 km/h, el primero frena a 8 m/s2 y los demás a 7; reacción propia de cada conductor.
+const REACT=[1.2,1.5,1,1.7,1.3],LAT=.3,V0=60/3.6,CAR=4.5;
+function brake(gap,alert){const start=[0];REACT.forEach((r,i)=>start.push(alert?Math.min(start[i]+r,LAT+r):start[i]+r));
+ const x=start.map((_,i)=>-i*(gap+CAR)),v=start.map(()=>V0),hit=start.map(()=>0),fr=[],dt=.02;
+ for(let t=-1;t<11;t+=dt){for(let i=0;i<x.length;i++){if(!hit[i]){if(t>=start[i])v[i]=Math.max(0,v[i]-(i?7:8)*dt);x[i]+=v[i]*dt}
+   if(i&&!hit[i]&&x[i]>x[i-1]-CAR){x[i]=x[i-1]-CAR;v[i]=0;hit[i]=1}}
+  fr.push({x:x.slice(),v:v.slice(),hit:hit.slice(),warn:start.map((s,i)=>alert&&i&&t>=LAT)})}
+ return{fr,hits:hit.reduce((a,b)=>a+b,0)}}
+// Cruce: 12 autos en la transversal, dos doblan hacia mi calle (puestos 4 y 8). Verde de 30 s, un auto cada 2 s.
+// Mi calle, del otro lado, recién se mueve a los 20 s.
+const GREEN=30,MOVE=20,CROSSN=12,TURN=[3,7];
+function crossing(free,hold){const mine=hold?Math.max(0,free-TURN.length):free+1;let room=hold?free:0,t=hold?0:MOVE;const go=[];
+ for(let i=0;i<CROSSN;i++){if(TURN.includes(i)){if(room>0)room--;else t=Math.max(t,MOVE)}if(t>GREEN-2)break;go.push(t);t+=2}
+ return{mine,go,n:go.length,extra:hold?Math.min(free,TURN.length)*2:0}}
+// Semáforo: ciclo fijo 30/30 o decisión según quién espera. Llegadas al azar, siempre las mismas. 30 minutos.
+function lights(cross,smart){let z=11;const rnd=()=>(z=z*16807%2147483647)/2147483647,q=[[],[]],rate=[10/60,cross/60],fr=[];let g=0,since=0,red=0,wait=0,cars=0,next=0,nextGo=0;
+ const arr=[],dep=[];for(let s=0;s<1800;s++)arr.push([rnd()<rate[0],rnd()<rate[1]]);
+ for(let s=0;s<1800;s++){for(const k of[0,1])if(arr[s][k]){q[k].push(s);cars++}
+  if(red>0){red--;if(!red){g=1-g;since=0}}
+  else{since++;const o=1-g,first=q[o].length?s-q[o][0]:0;
+   const sw=smart?q[o].length&&since>=6&&(!q[g].length||first>=60&&since>=20):since>=27;
+   if(sw)red=3;else if(q[g].length&&s>=nextGo){wait+=s-q[g].shift();nextGo=s+2;if(s<300)dep.push([s,g])}}
+  if(s<300)fr.push({q:[q[0].length,q[1].length],g:red?-1:g})}
+ q.flat().forEach(a=>wait+=1800-a);return{avg:wait/cars,fr,cars,dep}}
+// Sobrepaso: tres autos detrás de un camión a 80 km/h, máximo 110; de frente viene un auto a 100. Margen final de 3 s.
+const VT=80/3.6,VM=110/3.6,VO=100/3.6,CARS=[['A',.45],['B',1.4],['C',1]],CAM=500;
+function pass(i,a){const rel=20+12+20+4.5+i*25,dv=VM-VT,ta=dv/a,ra=dv*ta/2,t=rel<=ra?Math.sqrt(2*rel/a):ta+(rel-ra)/dv;return{t,need:VT*t+rel+VO*t+3*(VM+VO)}}
+function overtake(D,all){const seen=all?D:Math.min(D,CAM);let n=0;const r=CARS.map(([k,a],i)=>({k,a,i,...pass(i,a)}));
+ // salen de a uno, el que menos ruta necesita primero; cada turno espera 2 s más
+ [...r].sort((a,b)=>a.need-b.need).forEach(p=>{p.need+=n*2*(VT+VO);p.ok=p.need<=seen;p.ord=p.ok?++n:0});return r}
+// Estacionamiento: largo del auto que se fue más medio metro por lado; hace falta el largo propio más 80 cm.
+const SIZES=[3.6,4.4,5.3],SPOTS=[[4.4,2.5,5],[3.6,4,1.5],[5.3,1,3],[4.4,4,4],[3.7,1,5]];
+function park(sz){const L=SIZES[sz],me=[2,6];return SPOTS.map(([l,c,r],i)=>({i,l,c,r,fit:l+1>=L+.8,waste:l-L,d:Math.round((Math.abs(c-me[0])+Math.abs(r-me[1]))*500)})).sort((a,b)=>b.fit-a.fit||a.waste-b.waste||a.d-b.d)}
+// Obra o auto detenido en la avenida, entre dos cruces: queda 35% de la capacidad.
+const BLOCK=edges.map((e,k)=>k).filter(k=>{const s=[edges[k].a,edges[k].b].sort((a,b)=>a-b).join();return s===[id(2,3),id(2,4)].join()});
+function works(told){const cap=BLOCK.map(k=>edges[k].cap);BLOCK.forEach(k=>edges[k].cap*=.35);const m=assign(told?1:0);
+ BLOCK.forEach((k,i)=>edges[k].cap=cap[i]);return m}
+// Maniobras: cuánto hace falta para reaccionar y cuánto hay, sin aviso y con aviso.
+function maneuver(kind,kmh){const v=kmh/3.6;return kind===0?{need:v*1.5+v*v/12,seen:15,told:80,u:'m'}:kind===1?{need:1.5+Math.sqrt(2*15/1.5),seen:2,told:8,u:'s'}:{need:v*1.5+v*v/4,seen:25,told:100,u:'m'}}
+// Asistente: comercios de ejemplo; el pedido se prepara mientras viajás.
+const SHOPS=[[{p:[2,4],w:3,ok:1},{p:[4,3],w:4,ok:1}],[{p:[1,4],w:3,ok:0},{p:[3,2],w:3,ok:1}],[{p:[2,5],w:9,ok:1},{p:[3,3],w:2,ok:1},{p:[1,2],w:5,ok:1}]];
+function errand(kind,T){const a=OD[1][0],b=OD[1][1],go=(x,y)=>path(x,y,T),L=p=>p.reduce((s,k)=>s+T[k],0),dir=L(go(a,b)),fuel=kind===2;
+ const o=SHOPS[kind].map((s,i)=>{const n=id(...s.p),r1=go(a,n),r2=go(n,b),arr=L(r1);return{i,...s,n,route:r1.concat(r2),arr,det:arr+L(r2)-dir,extra:arr+L(r2)-dir+(fuel?s.w+3:1)}});
+ const best=o.filter(x=>x.ok).sort((x,y)=>x.extra-y.extra)[0],first=[...o].sort((x,y)=>x.det-y.det||x.i-y.i)[0];
+ let blind;if(first.ok)blind=first.det+(fuel?first.w+3:first.w+1);else{const s2=o.find(x=>x.ok);blind=L(go(a,first.n))+1+L(go(first.n,s2.n))+s2.w+1+L(go(s2.n,b))-dir}
+ return{o,best,blind,start:Math.max(0,best.arr-best.w)}}
+const LANG='en',tr=(es,en)=>LANG==='en'?en:es;
+const $=i=>document.getElementById(i),nf=(x,d=1)=>x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const S={tab:'ruteo',col:1,share:100,turn:0,amb:1,alert:1,gap:20,riders:[0,1],hold:1,free:3,smart:1,cross:3,all:1,dist:1200,size:1,view:0,told:1,kind:0,vel:40,adv:1,lost:0,okey:0,shop:0};
+const TABS=[['ruteo','Collective routing',0],['obra',tr('Obras y cortes','Works and closures'),0],['cruce',tr('Cruce despejado','Clear junction'),0],['luces',tr('Semáforos','Traffic lights'),0],
+ ['manio',tr('Maniobras','Manoeuvres'),1],['freno','Braking alert',1],['choque',tr('Accidente','Crash'),1],['amb','Ambulance',1],['pasar',tr('Sobrepaso','Overtaking'),1],
+ ['asis',tr('Asistente','Assistant'),2],['park',tr('Estacionar','Parking'),2],['pool',tr('Viaje compartido','Shared ride'),2]];
+const GROUPS=[tr('Fluidez','Flow'),tr('Seguridad','Safety'),tr('Servicios','Services')],grp=()=>TABS.find(t=>t[0]===S.tab)[2];
+const cache={},solo=assign(0);
+// si coordinar a pocos no mejora el promedio, el sistema no interviene
+function mix(s){if(!cache[s]){const m=assign(s/100);cache[s]=m.avg<solo.avg?m:Object.assign({idle:1},solo)}return cache[s]}
+const full=mix(100),ME=1;
+const mine=m=>{const r=m.routes.filter(r=>r.od===ME).sort((a,b)=>b.flow-a.flow),lim=(Math.min(...r.map(x=>x.t))+Math.max(...r.map(x=>x.t)))/2;
+  return{short:r.filter(x=>x.t<=lim)[0],long:r.filter(x=>x.t>lim)[0]||r[0],p:r.filter(x=>x.t>lim).reduce((s,x)=>s+x.flow,0)/r.reduce((s,x)=>s+x.flow,0)}};
+// cada pasajero camina desde su casa hasta un punto por donde el auto ya pasa
+const RID=[['Lucía',tr('Escucha música, no fuma','Likes music, non-smoker'),[1.6,5],[2,5]],['Tomás',tr('Prefiere viajar en silencio','Prefers a quiet ride'),[2.5,4],[2,4]],['Carla',tr('Charla, va con mochila grande','Chatty, carries a big backpack'),[2.3,3],[2,3]],['Nico',tr('No fuma, sale temprano','Non-smoker, leaves early'),[1.5,2],[2,2]]];
+const sumT=(p,T)=>p.reduce((s,k)=>s+T[k],0),STOP=20,WALK=80;
+const meters=r=>Math.round((Math.abs(r[2][0]-r[3][0])+Math.abs(r[2][1]-r[3][1]))*KM*1000);
+const myRide=path(OD[ME][0],OD[ME][1],full.T);
+// Lucía combina: mi auto hasta la avenida, después otro auto hacia el este
+const legA=path(id(2,5),id(2,1),full.T),legB=path(id(2,1),id(5,1),full.T),CHANGE=2;
+function combo(){const w1=meters(RID[0])/WALK,a=sumT(legA,full.T),b=sumT(legB,full.T),w2=200/WALK;return{w1,a,b,w2,total:w1+a+CHANGE+b+w2}}
+const ambP=path(OD[0][0],OD[0][1],edges.map(e=>e.t0)),ambNo=sumT(ambP,solo.T),ambYes=ambP.reduce((s,k)=>s+edges[k].t0,0);
+
+const bars=(a,b,u)=>{const m=Math.max(a[1],b[1])||1;return`<div class="cmp">${[a,b].map((r,i)=>`<div class="${i?'on':''}"><span>${r[0]}</span><i style="width:${Math.max(2,r[1]/m*100)}%"></i><b>${r[2]||nf(r[1])+' '+u}</b></div>`).join('')}</div>`};
+const seg=(k,opts)=>`<div class="seg">${opts.map((o,i)=>`<button data-k="${k}" data-v="${i}" aria-pressed="${S[k]===i}">${o}</button>`).join('')}</div>`;
+const VIEW={
+ruteo(){const m=mix(S.share),cur=S.col?m:solo,q=OD.reduce((s,o)=>s+o[2],0),me=mine(full),d=solo.avg-m.avg,k=Math.round(me.p*10),
+  worse=OD.map((_,i)=>full.odAvg[i]-solo.odAvg[i]).filter(x=>x>.01);
+  return`<h2>Same cars, same streets, less delay</h2>${seg('col',['Everyone alone','Collective mode'])}
+  <div>${bars(['Alone',solo.avg],['Collective',m.avg],'min')}<p class="soft" style="margin-top:6px">Average trip for ${q.toLocaleString('en-US')} cars per hour. Without traffic it would be ${nf(solo.base)} min.</p></div>
+  <label for="share"><span>Cars using the mode <b id="sv">${S.share}%</b></span><input id="share" type="range" min="0" max="100" step="10" value="${S.share}"></label>
+  <p>${m.idle?'<b>Not enough yet.</b> With so few cars coordinated, the others fill the space they free up. The system leaves routes as they are.':`<span class="big">${nf(d/(solo.avg-solo.base)*100,0)}% less</span><br>time lost to traffic: ${nf(q*d/60,0)} hours of travel saved in every rush hour.`}</p>
+  <div style="display:grid;gap:8px"><h1>Fair turns on your trip</h1>${S.col&&S.share===100?seg('turn',['Give way today','Priority today']):''}
+  <div class="dots" role="img" aria-label="Out of 10 trips, ${k} on the longer route and ${10-k} on the fast one">${Array.from({length:10},(_,i)=>`<i class="${[2,5,8,0,4,7].slice(0,10-k).includes(i)?'p':''}"></i>`).join('')}</div>
+  <p>Out of 10 trips, ${10-k} take the fast route (${nf(me.short.t)} min) and ${k} the longer one (${nf(me.long.t)} min). You average ${nf(full.odAvg[ME])} min; without the system it would be ${nf(solo.odAvg[ME])}.</p>
+  <p class="soft">With every car taking part, ${OD.length-worse.length} of the ${OD.length} trips improve and ${worse.length} end up as much as ${nf(Math.max(0,...worse)*60,0)} seconds slower. Compensating them is still to be designed.</p></div>`},
+amb(){return`<h2>The street clears before the siren arrives</h2>${seg('amb',['No alert','Clear path'])}
+  ${bars(['No alert',ambNo],['Clear path',ambYes],'min')}
+  <p><span class="big">${nf(ambNo-ambYes)} min sooner</span><br>on a ${nf(ambP.length*KM)} km run along the avenue.</p>
+  <p>Drivers are alerted only if they are in the way, and told which side to move to. Those not yet on the avenue would get another route (a step this prototype does not simulate).</p>
+  <p class="soft">This is the best case: it assumes everyone moves over and the ambulance travels at 45 km/h, the avenue speed without traffic.</p>`},
+freno(){const a=brake(S.gap,0).hits,b=brake(S.gap,1).hits;return`<h2>The sixth car finds out when the second does</h2>${seg('alert',['No alert','With alert'])}
+  ${bars(['No alert',a,a+(a===1?' crash':' crashes')],['With alert',b,b+(b===1?' crash':' crashes')],'')}
+  <label for="gap"><span>Gap between cars <b id="gv">${S.gap} m</b></span><input id="gap" type="range" min="10" max="40" step="5" value="${S.gap}"></label>
+  <p>${b===0&&a===0?'At this gap nobody crashes: keeping your distance is still the best defence.':b?'The alert breaks the chain, but cannot save someone driving too close.':'The alert prevents every crash in the chain.'}</p>
+  <p class="soft">Six cars at 60 km/h. The first brakes hard; each driver takes 1 to 1.7 seconds to react. The alert is assumed to arrive in 0.3 seconds, which must be tested on the road.</p>`},
+cruce(){const n=crossing(S.free,0),h=crossing(S.free,1);return`<h2>${tr('Frenar antes para no tapar la bocacalle','Stop early to keep the junction clear')}</h2>${seg('hold',[tr('Todos avanzan','Everyone moves up'),tr('Con aviso','With advice')])}
+  ${bars([tr('Avanzan','Move up'),n.n,n.n+tr(' autos',' cars')],[tr('Con aviso','With advice'),h.n,h.n+tr(' autos',' cars')],'')}<p class="soft">${tr('Autos de la calle transversal que pasan en un verde de 30 segundos, de 12 que esperan.','Cars from the cross street that get through a 30-second green, out of 12 waiting.')}</p>
+  <label for="free"><span>${tr('Lugares libres del otro lado','Free spaces on the far side')} <b id="freev">${S.free}</b></span><input id="free" type="range" min="0" max="4" step="1" value="${S.free}"></label>
+  <p>${h.mine?tr(`${h.mine===1?'Cruza':'Cruzan'} ${h.mine} de tu calle. Los otros ${S.free-h.mine} lugares quedan para los 2 autos que doblan hacia tu calle.`,`${h.mine} from your street ${h.mine===1?'crosses':'cross'}. The other ${S.free-h.mine} spaces are kept for the 2 cars turning into it.`):S.free?tr(`Hay ${S.free} ${S.free===1?'lugar':'lugares'}, pero esperás igual: se ${S.free===1?'guarda':'guardan'} para los autos que doblan hacia tu calle.`,`There ${S.free===1?'is 1 space':'are '+S.free+' spaces'}, but you still wait: ${S.free===1?'it is':'they are'} kept for cars turning into your street.`):tr('No hay lugar del otro lado, así que esperás antes de la bocacalle.','There is no space on the far side, so you wait before the junction.')}</p>
+  <p><span class="big">${h.extra} s</span><br>${tr('de espera extra para vos, por los autos que entran antes.','of extra waiting for you, because of the cars that go in first.')}</p>
+  <p class="soft">${tr('Ejemplo de un cruce con un carril por calle. Tu calle recién avanza a los 20 segundos; un auto cruza cada 2 segundos.','Example of a junction with one lane per street. Your street only moves after 20 seconds; one car crosses every 2 seconds.')}</p>`},
+luces(){const f=lights(S.cross,0),h=lights(S.cross,1);return`<h2>${tr('El verde es para quien viene, no para una calle vacía','Green goes to who is coming, not to an empty street')}</h2>${seg('smart',[tr('Tiempo fijo','Fixed timing'),tr('Coordinado','Coordinated')])}
+  ${bars([tr('Tiempo fijo','Fixed timing'),f.avg],[tr('Coordinado','Coordinated'),h.avg],'s')}<p class="soft">${tr('Espera promedio por auto, en media hora simulada.','Average wait per car over a simulated half hour.')}</p>
+  <label for="cross"><span>${tr('Autos por minuto en la transversal','Cars per minute on the cross street')} <b id="crossv">${S.cross}</b></span><input id="cross" type="range" min="0" max="10" step="1" value="${S.cross}"></label>
+  <p>${S.cross===0?tr('No viene nadie por la transversal, así que el verde no se corta.','Nobody is coming on the cross street, so the green is not cut.'):tr('Si por la transversal vienen pocos, esperan a que pase el grupo más grande. Nadie espera sin límite: al minuto le toca el turno.','When only a few come on the cross street, they wait for the larger group to pass. The wait is limited: after a minute they get their turn.')}</p>
+  <p class="soft">${tr('Un solo cruce, con 10 autos por minuto en la calle principal y posiciones conocidas de todos. En una red real la mejora suele ser menor. Falta sumar a peatones y ciclistas.','A single junction, with 10 cars per minute on the main street and every position known. Gains are usually smaller on a real network. Pedestrians and cyclists are still to be added.')}</p>`},
+pasar(){const o=overtake(S.dist,S.all),ok=o.filter(x=>x.ok).length;return`<h2>${tr('Saber si alcanza la ruta antes de pasar','Know if there is enough road before overtaking')}</h2>${seg('all',[tr('Solo cámaras','Cameras only'),tr('Todos conectados','All connected')])}
+  <label for="dist"><span>${tr('Auto que viene de frente, a','Oncoming car, at')} <b id="distv">${S.dist} m</b></span><input id="dist" type="range" min="400" max="1400" step="100" value="${S.dist}"></label>
+  <div class="cmp">${o.map(x=>`<div class="${x.ok?'on':''}"><span>${tr('Auto','Car')} ${x.k}</span><i style="width:${Math.min(100,x.need/14)}%"></i><b>${x.ok?tr('Pasa '+x.ord+'.º','Goes '+x.ord+(x.ord===1?'st':x.ord===2?'nd':'rd')):tr('Espera','Waits')}</b></div>`).join('')}</div>
+  <p class="soft">${tr(`Ruta libre que necesita cada uno: ${o.map(x=>x.k+' '+nf(x.need,0)+' m').join(', ')}. El auto A va cargado y acelera menos.`,`Clear road each one needs: ${o.map(x=>x.k+' '+nf(x.need,0)+' m').join(', ')}. Car A is loaded and accelerates less.`)}</p>
+  <p>${!S.all?tr(`La cámara del primer vehículo confirma hasta ${CAM} metros. Más allá no se sabe, así que nadie recibe turno.`,`The camera in the first vehicle confirms up to ${CAM} metres. Beyond that nothing is known, so nobody gets a turn.`):ok?tr('Los turnos salen según el espacio, el tiempo y la aceleración de cada auto.','Turns depend on the space, the time and how fast each car accelerates.'):tr('No alcanza la ruta libre para ninguno. Todos esperan.','There is not enough clear road for anyone. Everyone waits.')}</p>
+  <p class="soft">${tr('Camión a 80 km/h, autos hasta 110 y uno de frente a 100. Es un cálculo ilustrativo: no sirve para decidir un sobrepaso real. Esta función necesita certificación de seguridad, y la decisión siempre es de quien maneja.','Truck at 80 km/h, cars up to 110 and one oncoming at 100. This is an illustration: do not use it to decide a real overtake. This feature needs safety certification, and the decision always belongs to the driver.')}</p>`},
+park(){const p=park(S.size),b=p[0],N=[tr('Chico','Small'),tr('Mediano','Medium'),tr('Camioneta','Pickup')];return`<h2>${tr('Un lugar de tu medida, sin dar vueltas','A space your size, without circling')}</h2>${seg('size',N)}
+  <p><span class="big">${tr('A','')} ${nf(b.d/100,b.d%100?1:0)} ${tr('cuadras','blocks away')}</span><br>${tr(`Lo dejó un auto de ${nf(b.l)} m. El tuyo mide ${nf(SIZES[S.size])} m.`,`Left by a ${nf(b.l)} m car. Yours is ${nf(SIZES[S.size])} m long.`)}</p>
+  <div>${p.map((x,i)=>`<div class="pp"><i>P</i><span><b>${tr('Lugar de un auto de','Space left by a')} ${nf(x.l)} m${tr('',' car')}</b><span class="soft">${x.d} m</span></span><em style="${x.fit?'':'color:var(--soft)'}">${i?x.fit?tr('Entra','Fits'):tr('Chico','Too small'):tr('Asignado','Assigned')}</em></div>`).join('')}</div>
+  <p>${tr('Se asigna el lugar más justo donde entrás, así los grandes quedan para vehículos grandes.','You get the tightest space you fit in, so larger ones stay free for larger vehicles.')}</p>
+  <p class="soft">${tr('El tamaño sale de la marca y el modelo. Lugares de ejemplo, sin contar garajes ni restricciones para estacionar.','Size comes from make and model. Sample spaces, not counting driveways or parking restrictions.')}</p>`},
+pool(){const n=S.riders.length,c=combo();return`<h2>${tr('El auto no se desvía: el pasajero se acerca','The car keeps its route: the passenger walks to it')}</h2>${seg('view',[tr('Vas manejando','You drive'),tr('Vas de pasajero','You ride')])}
+  ${S.view?`<p><span class="big">${nf(c.total,0)} min</span><br>${tr('combinando dos autos, como quien combina colectivos.','changing between two cars, the way you change buses.')}</p>
+  <div class="cmp">${[[tr('Caminás','Walk'),c.w1],[tr('Primer auto','First car'),c.a],[tr('Cambio','Change'),CHANGE],[tr('Segundo auto','Second car'),c.b],[tr('Caminás','Walk'),c.w2]].map(x=>`<div class="${/auto|car/i.test(x[0])?'on':''}"><span>${x[0]}</span><i style="width:${x[1]/c.a*100}%"></i><b>${nf(x[1])} min</b></div>`).join('')}</div>
+  <p>${tr('Cada tramo sale de un viaje que alguien ya iba a hacer. También puede llevarte hasta el subte, el tren o un colectivo con menos gente.','Each leg is a trip someone was already making. It can also take you to the metro, the train or a less crowded bus.')}</p><p class="soft">${tr('Se suponen 2 minutos de espera en el cambio.','Assumes a 2-minute wait at the change.')}</p>`
+  :`<p><span class="big">${tr('0 min de desvío','0 min detour')}</span><br>${n?tr(`${n} ${n===1?'parada':'paradas'} de ${STOP} segundos en tu ruta. Pagás ${nf(100/(n+1),0)}% del combustible y los peajes.`,`${n} ${n===1?'stop':'stops'} of ${STOP} seconds on your route. You pay ${nf(100/(n+1),0)}% of fuel and tolls.`):tr('Elegí a quién llevar. Tenés 3 asientos libres.','Choose who to take. You have 3 free seats.')}</p>
+  <div>${RID.map((r,i)=>`<button class="pp" data-r="${i}" aria-pressed="${S.riders.includes(i)}"><i>${r[0][0]}</i><span><b>${r[0]}</b><span class="soft">${tr(`Camina ${meters(r)} m, ${nf(meters(r)/WALK,0)} min. ${r[1]}`,`Walks ${meters(r)} m, ${nf(meters(r)/WALK,0)} min. ${r[1]}`)}</span></span><em>${S.riders.includes(i)?tr('Quitar','Remove'):n>2?tr('Sin lugar','Full'):tr('Sumar','Add')}</em></button>`).join('')}</div>
+  <p class="soft">${tr('Personas de ejemplo. Cada una recibe la hora a la que pasás por su esquina.','Sample people. Each one gets the time you will pass their corner.')}</p>`}`},
+obra(){const n=workM(0),t=workM(1),ex=x=>x.avg-full.avg;return`<h2>${tr('Un carril cortado se reparte entre todos','A blocked lane is shared out between everyone')}</h2>${seg('told',[tr('Cada uno reacciona','Each reacts alone'),tr('Reparto avisado','Shared rebalance')])}
+  ${bars([tr('Cada uno','Each alone'),n.avg],[tr('Reparto','Rebalanced'),t.avg],'min')}<p class="soft">${tr('Viaje promedio con una obra que deja 35% de la avenida en un tramo.','Average trip with roadworks leaving 35% of the avenue open on one stretch.')}</p>
+  <p>${tr('Un auto detenido, un choque o una obra se detectan por los vehículos que pasan. El aviso llega a todos y las calles se vuelven a balancear antes de que se arme la fila.','A stopped car, a crash or roadworks are detected by the vehicles going past. Everyone is told, and streets are rebalanced before a queue builds up.')}</p>
+  <p class="soft">${tr('En ambos casos los conductores conocen el corte. La diferencia es si coordinan. Sin la obra, el modo colectivo promedia','In both cases drivers know about the closure. The difference is whether they coordinate. Without the works, collective mode averages')} ${nf(full.avg)} min.</p>`},
+manio(){const m=maneuver(S.kind,S.vel),f=x=>nf(x,m.u==='s'?1:0),K=[tr('Esquina','Corner'),tr('Carril','Lane'),tr('Estaciona','Parking')],ok=S.adv?m.told>=m.need:m.seen>=m.need;
+  const row=(n,v,on)=>`<div class="${on?'on':''}"><span>${n}</span><i style="width:${Math.max(3,v/Math.max(m.told,m.need)*100)}%"></i><b>${f(v)} ${m.u}</b></div>`;
+  return`<h2>${[tr('Saber que otro va a cruzar aunque no lo veas','Know another car will cross even if you cannot see it'),tr('Nadie se te cruza por sorpresa','Nobody cuts in by surprise'),tr('Enterarte antes de que el de adelante frene','Find out before the car ahead slows down')][S.kind]}</h2>${seg('kind',K)}${seg('adv',[tr('Sin aviso','No notice'),tr('Con aviso','With notice')])}
+  <div class="cmp">${row(tr('Necesitás','You need'),m.need)}${row(tr('Sin aviso','No notice'),m.seen)}${row(tr('Con aviso','With notice'),m.told,1)}</div>
+  <p class="soft">${[tr('Distancia para frenar, contra la distancia a la que te enterás.','Distance to stop, against the distance at which you find out.'),tr('Tiempo para abrir un espacio, contra el tiempo que tenés.','Time to open a gap, against the time you have.'),tr('Distancia para frenar suave, contra la distancia a la que te enterás.','Distance to slow gently, against the distance at which you find out.')][S.kind]}</p>
+  ${S.kind===1?'':`<label for="vel"><span>${tr('Tu velocidad','Your speed')} <b id="velv">${S.vel} km/h</b></span><input id="vel" type="range" min="20" max="60" step="10" value="${S.vel}"></label>`}
+  <p>${ok?S.adv?[tr('Frenás antes de la esquina, con tiempo.','You stop before the corner, with time to spare.'),tr('Abrís un espacio y el otro entra sin frenar a nadie.','You open a gap and the other car moves in without slowing anyone.'),tr('Bajás la velocidad de a poco o cambiás de carril.','You slow down gradually or change lanes.')][S.kind]:tr('A esta velocidad llegás a frenar aun sin aviso. Probá una más alta.','At this speed you can stop even without notice. Try a higher one.'):tr('Te enterás tarde: no alcanza para reaccionar bien.','You find out too late to react well.')}</p>
+  <p class="soft">${tr('Cada auto anuncia su próxima maniobra a los que tiene cerca, porque su ruta ya se conoce. Distancias supuestas: 15 m de visión en la esquina, 25 m al auto de adelante. Si no llega un aviso, no significa que esté libre: siempre hay que mirar.','Each car announces its next move to those nearby, because its route is already known. Assumed distances: 15 m of view at the corner, 25 m to the car ahead. No notice does not mean the way is clear: always look.')}</p>`},
+choque(){const z=S.lost||.3;return`<h2>${tr('Si no podés pedir ayuda, el auto la pide por vos','If you cannot call for help, the car calls for you')}</h2>
+  ${bars([tr('Sin aviso','No alert'),120,'120 km'],[tr('Con aviso','With alert'),z,z<1?'300 m':nf(z,0)+' km'],'')}<p class="soft">${tr('Tramo de ruta donde buscar, en un viaje de ejemplo de 120 km.','Stretch of road to search, on a sample 120 km trip.')}</p>
+  <label for="lost"><span>${tr('Tramo sin señal','Stretch with no signal')} <b id="lostv">${S.lost} km</b></span><input id="lost" type="range" min="0" max="40" step="5" value="${S.lost}"></label>
+  <div class="seg"><button data-act="ok">${tr('Estoy bien','I am OK')}</button><button data-act="again">${tr('Repetir','Replay')}</button></div>
+  <p>${S.okey?tr('Cancelaste a tiempo, así que no se llama a nadie. La ruta sí recibe el aviso de un auto detenido.','You cancelled in time, so nobody is called. The road is still told that a car has stopped.'):S.lost?tr('Sin señal, el aviso pasa por corto alcance al próximo auto con la app, que lo transmite cuando recupera la conexión. Si nadie pasa, el viaje que no llega también dispara la búsqueda, desde el último punto conocido.','With no signal, the alert goes by short range to the next car with the app, which sends it once back online. If nobody passes, a trip that never arrives also starts a search, from the last known point.'):tr('Si nadie responde en 10 segundos, el sistema llama a emergencias, avisa al hospital y abre paso a la ambulancia.','If nobody answers within 10 seconds, the system calls emergency services, alerts the hospital and clears the way for the ambulance.')}</p>
+  <p class="soft">${tr('Los 300 m salen de guardar la posición cada 10 segundos a 110 km/h. Es una simulación: no llama a nadie. En una emergencia real, llamá al 911.','The 300 m come from saving the position every 10 seconds at 110 km/h. This is a simulation and calls nobody. In a real emergency, call your local number.')}</p>`},
+asis(){const e=errand(S.shop,full.T),b=e.best,F=S.shop===2,NM=[[tr('Café de la avenida','Avenue Café'),tr('Café del parque','Park Café')],[tr('Librería Centro','Centro Stationery'),tr('Librería Norte','Norte Stationery')],[tr('Estación Sur','South Station'),tr('Estación Parque','Park Station'),tr('Estación Oeste','West Station')]][S.shop];
+  return`<h2>${tr('Pedís en camino y lo retirás al pasar','Order on the way and pick up as you pass')}</h2>${seg('shop',[tr('Café','Coffee'),tr('Útiles','School supplies'),tr('Nafta','Fuel')])}
+  ${bars([tr('Sin asistente','No assistant'),e.blind],[tr('Con asistente','Assistant'),b.extra],'min')}<p class="soft">${tr('Tiempo que la compra le suma a tu viaje.','Time the errand adds to your trip.')}</p>
+  <p>${F?tr(`Te lleva a ${NM[b.i]}: hay ${b.w} minutos de fila, contra ${e.o[0].w} en la más cercana.`,`It takes you to ${NM[b.i]}: a ${b.w}-minute queue, against ${e.o[0].w} at the nearest one.`):tr(`Llegás a ${NM[b.i]} en ${nf(b.arr)} min. El local empieza a preparar el pedido ${e.start<.5?'enseguida':'dentro de '+nf(e.start)+' min'}, para que esté listo cuando pasás.`,`You reach ${NM[b.i]} in ${nf(b.arr)} min. The shop starts your order ${e.start<.5?'right away':'in '+nf(e.start)+' min'}, so it is ready as you arrive.`)}</p>
+  <div>${e.o.map(x=>`<div class="pp"><i>${NM[x.i][0]}</i><span><b>${NM[x.i]}</b><span class="soft">${x.det<.1?tr('En tu ruta','On your route'):tr('Desvío de ','Detour of ')+nf(x.det)+' min'}${F?tr(`, fila de ${x.w} min`,`, ${x.w} min queue`):''}</span></span><em style="${x.ok?'':'color:var(--soft)'}">${!x.ok?tr('No tiene','Out of stock'):x.i===b.i?tr('Elegido','Chosen'):tr('Disponible','Available')}</em></div>`).join('')}</div>
+  <p class="soft">${tr('Se pide por voz y no se compra nada sin tu confirmación. Comercios y tiempos de ejemplo.','Ordered by voice, and nothing is bought without your confirmation. Sample shops and times.')}</p>`}
+};
+const NAV={
+ruteo(){const me=mine(full);if(!S.col)return['Continue on the avenue','The same advice most drivers get'];if(S.share<100)return['Collective mode on',`${S.share}% of cars coordinated`];return S.turn?['You have priority today',`Fast route, ${nf(me.short.t)} min`]:['You give way today',`Longer route, ${nf(me.long.t)} min. You earn a turn`]},
+amb:()=>S.amb?['Move to the right','Ambulance behind you, seconds away','alert']:['Ambulance on the avenue','Moving at traffic speed'],
+freno:()=>S.alert?['Brake now','A car has stopped ahead','alert']:['No alert','Each driver only sees the brake lights ahead'],
+cruce:()=>S.hold?[tr('Esperá antes de la bocacalle','Wait before the junction'),tr('El semáforo está por cambiar','The light is about to change'),'alert']:[tr('Sin aviso','No advice'),tr('Un auto queda en medio del cruce','One car is stuck in the junction')],
+luces:()=>S.smart?[tr('Verde coordinado','Coordinated green'),tr('Cambia según quién viene','Changes with who is coming')]:[tr('Tiempo fijo','Fixed timing'),tr('Cambia aunque no venga nadie','Changes even when nobody is coming')],
+pasar(){const n=overtake(S.dist,S.all).filter(x=>x.ok).length;return n?[tr('Turnos de sobrepaso','Overtaking turns'),tr(`${n} ${n===1?'auto tiene':'autos tienen'} espacio`,`${n} ${n===1?'car has':'cars have'} room`)]:[tr('No pases','Do not overtake'),tr('No hay ruta libre confirmada','No confirmed clear road'),'alert']},
+park(){const b=park(S.size)[0];return[tr('Lugar reservado','Space reserved'),tr(`A ${b.d} metros, para un auto de tu tamaño`,`${b.d} metres away, for a car your size`)]},
+pool(){if(S.view)return[tr('Caminá 200 metros','Walk 200 metres'),tr('Tu primer auto pasa por la esquina','Your first car passes the corner')];const f=S.riders.slice().sort((a,b)=>RID[b][3][1]-RID[a][3][1])[0];return S.riders.length?[tr(`Pará: sube ${RID[f][0]}`,`Stop: ${RID[f][0]} gets in`),tr('Te espera en tu camino','Waiting on your way')]:[tr('Viaje compartido','Shared ride'),tr('Sin pasajeros por ahora','No passengers yet')]},
+obra:()=>S.told?[tr('Obra adelante: ruta nueva','Works ahead: new route'),tr('El tránsito se reparte entre las paralelas','Traffic is spread over parallel streets')]:[tr('Obra adelante','Works ahead'),tr('Cada uno busca su atajo','Everyone looks for a shortcut')],
+manio:()=>S.adv?[[tr('Un auto va a cruzar','A car is about to cross'),tr('Por la izquierda. Frená antes de la esquina','From the left. Stop before the corner'),'alert'],[tr('Dejá lugar a tu derecha','Make room on your right'),tr('Un auto va a pasar a tu carril','A car is moving into your lane')],[tr('El de adelante va a estacionar','The car ahead is about to park'),tr('Pasá al carril izquierdo','Move to the left lane')]][S.kind]:[tr('Sin aviso','No notice'),tr('No sabés qué va a hacer el otro','You do not know what the other will do')],
+choque:()=>[tr('Viaje normal','Normal trip'),tr('Posición guardada cada 10 segundos','Position saved every 10 seconds')],
+asis(){const b=errand(S.shop,full.T).best;return[S.shop===2?tr('Cargá en Estación Parque','Fill up at Park Station'):tr('Retirá tu pedido','Pick up your order'),tr(`Llegás en ${nf(b.arr)} min`,`You arrive in ${nf(b.arr)} min`)]}};
+function ui(keep){const f=document.activeElement?.id,y=$('body').scrollTop;
+ $('groups').innerHTML=GROUPS.map((n,i)=>`<button data-g="${i}" aria-pressed="${grp()===i}">${n}</button>`).join('');$('tabs').innerHTML=TABS.filter(t=>t[2]===grp()).map(([k,n])=>`<button data-tab="${k}" aria-pressed="${S.tab===k}">${n}</button>`).join('');
+ $('body').innerHTML=VIEW[S.tab]()+'<p class="soft" style="border-top:1px solid var(--line);padding-top:12px">'+tr('<b>Tránsito:</b> La colaboración le gana a la competencia... siempre.<br>Prototipo con un mapa ficticio y modelos simplificados. Proyecto independiente, sin relación con Google.','<b>Tránsito:</b> Collaboration beats competition... always.<br>Prototype with a fictional map and simplified models. Independent project, not affiliated with Google or Waze.')+'</p>';
+ $('body').scrollTop=keep?y:0;if(f&&$(f))$(f).focus();
+ const n=NAV[S.tab]();$('n1').textContent=n[0];$('n2').textContent=n[1];$('nav').className=n[2]||'';$('key').hidden=['freno','cruce','luces','pasar','manio','choque'].includes(S.tab);document.querySelector('#tabs [aria-pressed=true]').scrollIntoView({block:'nearest',inline:'center'});build()}
+
+// ---- mapa ----
+const cv=$('cv'),g=cv.getContext('2d');let W=0,H=0,k=1,ox=0,oy=0,cars=[],hero=null,clock=0,last=0,run=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+const raw=(c,r)=>{const x=c+.13*Math.sin(r*.9),y=r*.92+.12*Math.sin(c*1.2),a=-.2;return[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]};
+const P=(c,r)=>{const[x,y]=raw(c,r);return[x*k+ox,y*k+oy]};
+function size(){const b=cv.parentNode.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=b.width;H=b.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){const[x,y]=raw(c,r);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const T=122,B=66;k=Math.min((W-50)/(x1-x0),(H-T-B)/(y1-y0));ox=W/2-k*(x0+x1)/2;oy=T+(H-T-B)/2-k*(y0+y1)/2;draw()}
+const dark=()=>getComputedStyle(document.documentElement).colorScheme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);
+const LITE={land:'#eceae6',block:'#e2dfda',st:'#fff',av:'#ffe29a',park:'#c9e6c5',water:'#a9d5e8',car:'#30363f',path:'#1558e0',path2:'#c2570c',lab:'#5a616b',halo:'#fff',road:'#6b727c'},NITE={land:'#23272e',block:'#1e2228',st:'#3a404a',av:'#6b5a2c',park:'#24402f',water:'#17384a',car:'#e4e7ec',path:'#7fabff',path2:'#ffa25c',lab:'#c3c9d2',halo:'#1c1f24',road:'#353a43'};
+const nc=n=>[n%COLS,n/COLS|0];
+const wk={},workM=t=>wk[t]||(wk[t]=works(t));
+const model=()=>S.tab==='obra'?workM(S.told):S.tab==='ruteo'?(S.col?mix(S.share):solo):S.tab==='amb'?solo:full;
+function build(){cars=[];const m=model();let z=7;const rnd=()=>(z=z*16807%2147483647)/2147483647;
+ m.routes.forEach(r=>{const n=r.flow*r.t/60/2.5;for(let i=0;i<Math.floor(n)+(rnd()<n%1?1:0);i++)cars.push({r,o:rnd()*r.t})});
+ hero=null;if(S.tab==='ruteo'){const me=mine(full);hero=!S.col?mine(solo).long.e:S.share<100?null:S.turn?me.short.e:me.long.e}
+ if(S.tab==='pool')hero=S.view?legA:myRide;if(S.tab==='asis')hero=errand(S.shop,full.T).best.route;if(!run)draw()}
+function at(es,T,t){for(const e of es){if(t<T[e])return[e,t/T[e]];t-=T[e]}return[es.at(-1),1]}
+function spot([e,f],off){const E=edges[e],[a,b]=nc(E.a),[c,d]=nc(E.b),[x,y]=P(a+(c-a)*f,b+(d-b)*f),[x2,y2]=P(a+(c-a)*(f+.05),b+(d-b)*(f+.05)),l=Math.hypot(x2-x,y2-y),ux=(x2-x)/l,uy=(y2-y)/l;return[x-uy*off,y+ux*off,Math.atan2(uy,ux)]}
+function line(a,b,off=0){g.beginPath();for(let i=0;i<=5;i++){const f=i/5,c=a[0]+(b[0]-a[0])*f,r=a[1]+(b[1]-a[1])*f;let[x,y]=P(c,r);if(off){const[x2,y2]=P(c+(b[0]-a[0])*.05,r+(b[1]-a[1])*.05),l=Math.hypot(x2-x,y2-y);x-=(y2-y)/l*off;y+=(x2-x)/l*off}i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+function poly(p,f){g.fillStyle=f;g.beginPath();p.forEach((q,i)=>{const[x,y]=P(...q);i?g.lineTo(x,y):g.moveTo(x,y)});g.fill()}
+function text(s,x,y,C,b){g.font=(b?'700 ':'600 ')+'13px Figtree,sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle=C.halo;g.strokeText(s,x,y);g.fillStyle=C.lab;g.fillText(s,x,y)}
+function box(x,y,a,l,w,c){g.save();g.translate(x,y);g.rotate(a);g.fillStyle=c;g.beginPath();g.roundRect(-l/2,-w/2,l,w,w*.35);g.fill();g.restore()}
+function pin(x,y,c,t){g.fillStyle=c;g.beginPath();g.arc(x,y-20,12,2.6,.54);g.lineTo(x,y);g.fill();g.fillStyle='#fff';g.font='700 13px Figtree,sans-serif';g.textAlign='center';g.fillText(t,x,y-15.5)}
+function city(C){g.fillStyle=C.land;g.fillRect(0,0,W,H);g.lineCap='round';
+ poly([[3,2],[4,2],[4,4],[3,4]],C.park);poly([[-6,3],[0,3],[0,4],[-6,4]],C.park);
+ const lo=-9,hi=15;g.strokeStyle=C.st;g.lineWidth=Math.max(1.5,k*.035);
+ for(let i=lo;i<hi;i++){if(i+.5<3||i+.5>4)line([i+.5,lo],[i+.5,hi]);else{line([i+.5,lo],[i+.5,2]);line([i+.5,4],[i+.5,hi])}line([lo,i+.5],[i===2?3:hi,i+.5]);if(i===2)line([4,2.5],[hi,2.5])}
+ g.lineWidth=Math.max(5,k*.13);for(let i=lo;i<=hi;i++){line2([i,lo],[i,hi]);line2([lo,i],[hi,i])}
+ poly([[6.4,-9],[8,-9],[8.3,3],[7.6,8],[8,15],[6.2,15],[6,8],[6.6,3]],C.water);
+ g.strokeStyle=C.av;g.lineWidth=Math.max(8,k*.2);line2([2,lo],[2,hi]);line2([lo,6],[6.1,6]);line2([lo,1],[6.4,1])}
+function line2(a,b){g.beginPath();for(let i=0;i<=48;i++){const f=i/48,[x,y]=P(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f);i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+function draw(){if(!W)return;const C=dark()?NITE:LITE;const sc={freno:road,cruce:junction,luces:signal,pasar:highway,manio:moves,choque:crash}[S.tab];if(sc)return sc(C);city(C);const m=model(),off=Math.max(2,k*.045);
+ edges.forEach((e,i)=>{const q=m.T[i]/e.t0;if(m.v[i]<30)return;g.strokeStyle=q<1.1?'#3a9d6b':q<1.28?'#e79a1c':'#c3261b';g.globalAlpha=['pool','park','asis'].includes(S.tab)?.4:.9;g.lineWidth=Math.max(2.5,k*.055);line(nc(e.a),nc(e.b),off)});g.globalAlpha=1;
+ if(hero){for(const[c,w]of[[C.halo,k*.17],[C.path,k*.11]]){g.strokeStyle=c;g.lineWidth=Math.max(w,c===C.halo?9:6);hero.forEach(e=>line(nc(edges[e].a),nc(edges[e].b)))}}
+ let amb=null,ap=0;if(S.tab==='amb'){const T=S.amb?edges.map(e=>e.t0):solo.T,tot=S.amb?ambYes:ambNo;amb=at(ambP,T,clock%(tot+1));ap=ambP.indexOf(amb[0])+amb[1]}
+ for(const c of cars){const s=at(c.r.e,m.T,(clock+c.o)%c.r.t);let o=off,col=C.car;if(amb&&S.amb){const j=ambP.indexOf(s[0]);if(j>=0){const d=j+s[1]-ap;if(d>-.25&&d<1.8){o=off+Math.max(4,k*.075);col='#1558e0'}}}const[x,y,a]=spot(s,o);box(x,y,a,Math.max(5,k*.085),Math.max(3,k*.045),col)}
+ if(hero){const T=model().T,s=at(hero,T,(clock*1)%(sumT(hero,T)+.6)),[x,y,a]=spot(s,0);g.fillStyle=C.halo;g.beginPath();g.arc(x,y,13,0,7);g.fill();g.save();g.translate(x,y);g.rotate(a);g.fillStyle=C.path;g.beginPath();g.moveTo(9,0);g.lineTo(-7,7);g.lineTo(-3,0);g.lineTo(-7,-7);g.fill();g.restore();
+  const[ax,ay]=P(...nc(OD[ME][0])),[bx,by]=P(...nc(OD[ME][1]));if(S.tab!=='pool'||!S.view){text('Home',ax,ay+22,C,1);pin(bx,by,'#c3261b','•')}}
+ if(S.tab==='pool'){const walk=(p,q,c)=>{g.strokeStyle=c;g.lineWidth=4;g.setLineDash([1,8]);line2(p,q);g.setLineDash([])};
+  if(S.view){for(const[c,w]of[[C.halo,k*.17],[C.path2,k*.11]]){g.strokeStyle=c;g.lineWidth=Math.max(w,c===C.halo?9:6);legB.forEach(e=>line(nc(edges[e].a),nc(edges[e].b)))}
+   walk(RID[0][2],RID[0][3],C.lab);walk([5,1],[5,.6],C.lab);const[x,y]=P(...RID[0][2]),[mx,my]=P(2,1),[ex,ey]=P(5,.6);pin(x,y,'#1558e0','L');pin(ex,ey,'#c3261b','•');g.fillStyle=C.halo;g.beginPath();g.arc(mx,my,9,0,7);g.fill();g.strokeStyle=C.lab;g.lineWidth=3;g.stroke();text(tr('Cambio','Change'),mx-34,my-10,C,1)}
+  else RID.forEach((r,i)=>{const on=S.riders.includes(i),[x,y]=P(...r[2]),[sx,sy]=P(...r[3]);if(on){walk(r[2],r[3],C.path);g.fillStyle=C.halo;g.beginPath();g.arc(sx,sy,6,0,7);g.fill();g.strokeStyle=C.path;g.lineWidth=3;g.stroke()}pin(x,y,on?'#1558e0':'#6b727c',r[0][0])})}
+ if(S.tab==='obra'){const[x,y]=P(2,3.5);g.fillStyle='#ffc72e';g.strokeStyle='#1d2229';g.lineWidth=2.5;g.beginPath();g.moveTo(x,y-15);g.lineTo(x+15,y+11);g.lineTo(x-15,y+11);g.closePath();g.fill();g.stroke();g.fillStyle='#1d2229';g.fillRect(x-1.5,y-6,3,9);g.fillRect(x-1.5,y+5,3,3)}
+ if(S.tab==='asis'){const e=errand(S.shop,full.T);e.o.forEach(q=>{const[x,y]=P(...q.p),on=q.i===e.best.i;pin(x,y,on?'#1558e0':'#6b727c',on?'✓':q.ok?'•':'×')})}
+ if(S.tab==='park'){const p=park(S.size),b=p[0];for(const[c,w]of[[C.halo,10],[C.path,6]]){g.strokeStyle=c;g.lineWidth=w;line2([2,6],[2,b.r]);line2([2,b.r],[b.c,b.r])}
+  const[mx,my]=P(2,6);g.fillStyle=C.halo;g.beginPath();g.arc(mx,my,10,0,7);g.fill();g.fillStyle=C.path;g.beginPath();g.arc(mx,my,6,0,7);g.fill();
+  p.slice().reverse().forEach(q=>{const[x,y]=P(q.c,q.r);pin(x,y,q===b?'#1558e0':q.fit?'#3a7d5c':'#6b727c','P');text(nf(q.l)+' m',x,y+15,C)})}
+ if(amb){const[x,y,a]=spot(amb,S.amb?0:off),z=(clock*6)%1;g.strokeStyle='#c3261b';g.lineWidth=2.5;g.globalAlpha=1-z;g.beginPath();g.arc(x,y,10+z*24,0,7);g.stroke();g.globalAlpha=1;box(x,y,a,28,16,'#c3261b');box(x,y,a,25,13,'#fff');g.fillStyle='#c3261b';g.fillRect(x-1.7,y-5,3.4,10);g.fillRect(x-5,y-1.7,10,3.4);
+  const[hx,hy]=P(2,0);pin(hx,hy,'#c3261b','H')}
+}
+// ---- vista de ruta para la frenada ----
+let bk={};
+function road(C){const key=S.gap+'-'+S.alert;if(bk.key!==key)bk={key,d:brake(S.gap,S.alert),t0:clock};const F=bk.d.fr,i=run?Math.min(F.length-1,Math.floor(((clock-bk.t0)*6.2%13)/.02)):F.length-1,f=F[i];
+ g.fillStyle=C.park;g.fillRect(0,0,W,H);const rw=Math.min(190,W*.5),cx=W/2,top=112,len=5*(S.gap+CAR)+10,s=Math.min(9,(H-top-20)/len),lw=rw/2;
+ g.fillStyle=C.road;g.fillRect(cx-lw,0,rw,H);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(cx-lw+7,0);g.lineTo(cx-lw+7,H);g.moveTo(cx+lw-7,0);g.lineTo(cx+lw-7,H);g.stroke();
+ g.setLineDash([22,22]);g.lineDashOffset=-(f.x[0]*s)%44;g.beginPath();g.moveTo(cx,0);g.lineTo(cx,H);g.stroke();g.setLineDash([]);
+ const X=cx+lw/2-2,cw=Math.min(24,Math.max(13,s*4)),cl=Math.max(7,CAR*s);
+ f.x.forEach((x,j)=>{const y=top+(f.x[0]-x)*s,h=f.hit[j]||f.hit[j+1],br=f.v[j]<V0-.2;box(X,y+cl/2,Math.PI/2,cl,cw,h?'#ff5a4d':j?'#f4f6f8':'#ffd35c');
+  if(br){g.fillStyle='#ff2a1a';g.fillRect(X-cw/2+1,y+cl-3,5,3);g.fillRect(X+cw/2-6,y+cl-3,5,3)}
+  if(f.warn[j]){g.strokeStyle='#7fabff';g.lineWidth=2;g.beginPath();g.arc(X,y+cl/2,cw*.85+cl*.2,0,7);g.stroke()}
+  if(f.hit[j]){g.fillStyle=C.lab;g.font='700 14px Figtree,sans-serif';g.textAlign='left';g.fillText('Crash',cx+lw+8,y+5)}
+  g.textAlign='right';g.font='600 13px Figtree,sans-serif';g.fillStyle='#fff';if(!f.hit[j])g.fillText(Math.round(f.v[j]*3.6)+' km/h',cx-14,y+cl/2+5)})}
+// ---- cruces y sobrepaso ----
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},CARC=['#f4f6f8','#cfd5dd','#ffffff'];
+function streets(C){const cx=W/2,cy=90+(H-90)*.52,w=46,sp=Math.min(34,(cy-w/2-88)/4.6);g.fillStyle=C.block;g.fillRect(0,0,W,H);g.fillStyle=C.park;for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])g.fillRect(a?cx+w/2+14:0,b?cy+w/2+14:0,W/2-w/2-14,H);
+ g.fillStyle=C.road;g.fillRect(cx-w/2,0,w,H);g.fillRect(0,cy-w/2,W,w);g.fillStyle='#fff';g.fillRect(cx-w/2,cy+w/2+4,w,4);g.fillRect(cx-w/2-8,cy-w/2,4,w);return{cx,cy,w,sp,l:sp*.74}}
+function lamp(x,y,c){g.fillStyle='#14171b';g.beginPath();g.roundRect(x-11,y-11,22,22,6);g.fill();g.fillStyle=c;g.beginPath();g.arc(x,y,7,0,7);g.fill()}
+const RED='#ff4a3d',GRN='#38d37f',YEL='#ffc72e';
+function junction(C){const{cx,cy,w,sp,l}=streets(C),d=crossing(S.free,S.hold),T0=9,t=run||clock?(clock*8.6)%(GREEN+T0+3)-T0:12,up=s=>cy-w/2-sp*(s+.6),off=Math.max(0,t-MOVE)*sp*.9;
+ for(let s=S.free;s<14;s++)box(cx,up(s)-off,Math.PI/2,l,18,CARC[1]);
+ for(let j=0;j<6;j++){const mv=j<d.mine,q0=cy+w/2+12+sp*(j+.5),q1=cy+w/2+12+sp*(j-d.mine+.5);let y;const me=S.hold?j===d.mine:j===d.mine-1;
+  if(mv){const s=S.free-1-j,tg=s<0?cy:up(s);y=q0+(tg-q0)*ease((t+T0-j*.9)/3)-off}else y=q0+(q1-q0)*ease((t+T0-1)/3);box(cx,y,Math.PI/2,l,18,me?'#5b93ff':CARC[0])}
+ let gone=d.go.filter(x=>x<=t).length,tn=0;
+ for(let i=0;i<CROSSN;i++){const turn=TURN.includes(i),nth=turn?tn++:0,x0=cx-w/2-14-sp*(Math.max(0,i-gone)+.5),col=turn?'#ffc72e':CARC[2];
+  if(i<d.go.length&&t>=d.go[i]){const p=(t-d.go[i])/2.4,sx=cx-w/2-14-sp*.5;if(!turn)box(sx+(W-sx+40)*p*.6,cy,0,l,18,col);
+   else{const sl=S.hold?S.free-1-d.mine-nth:-1,ty=sl>=0?up(sl)-off:cy-(t-d.go[i])*sp*1.6;if(p<.5)box(sx+(cx-sx)*p*2,cy,0,l,18,col);else box(cx,sl>=0?cy+(ty-cy)*ease((p-.5)*1.4):ty,Math.PI/2,l,18,col)}}
+  else box(x0,cy,0,l,18,col)}
+ lamp(cx+w/2+16,cy+w/2+18,t<-2?GRN:t<0?YEL:RED);lamp(cx-w/2-18,cy-w/2-16,t<0?RED:GRN);
+ g.textAlign='left';g.font='700 13px Figtree,sans-serif';g.fillStyle=C.lab;g.fillText(tr('Tu calle','Your street'),cx+w/2+34,cy+w/2+23);g.fillStyle=C.lab;g.textAlign='right';g.fillText(tr('Amarillo: dobla','Yellow: turning'),W-12,cy+w/2+(W<500?46:23))}
+const sg={};
+function signal(C){const{cx,cy,w,sp,l}=streets(C),ky=S.cross+'-'+S.smart,d=sg[ky]||(sg[ky]=lights(S.cross,S.smart)),t=(clock*8.6)%290,i=Math.floor(t),f=d.fr[i];
+ for(let j=0;j<Math.min(9,f.q[0]);j++)box(cx,cy+w/2+12+sp*(j+.5),Math.PI/2,l,18,CARC[0]);
+ for(let j=0;j<Math.min(12,f.q[1]);j++)box(cx-w/2-14-sp*(j+.5),cy,0,l,18,CARC[1]);
+ for(const[s,k]of d.dep){const p=(t-s)/3.2;if(p>=0&&p<1.6)k?box(cx-w/2-14+(W/2+w)*p,cy,0,l,18,CARC[1]):box(cx,cy+w/2+12-(cy+w)*p,Math.PI/2,l,18,CARC[0])}
+ const c=n=>f.g===n?GRN:f.g<0&&n===d.fr[Math.max(0,i-3)].g?YEL:RED;lamp(cx+w/2+16,cy+w/2+18,c(0));lamp(cx-w/2-18,cy-w/2-16,c(1));
+ g.textAlign='left';g.font='700 13px Figtree,sans-serif';g.fillStyle=C.lab;g.fillText(tr('Principal','Main street'),cx+w/2+34,cy+w/2+23);g.fillText(tr('Transversal','Cross street'),12,cy-w/2-12)}
+function highway(C){const o=overtake(S.dist,S.all),cx=W/2,w=104,ty=90+(H-90)*.5,top=92,sc=(ty-34-top)/1400,seen=S.all?S.dist:Math.min(S.dist,CAM),L=cx-w/4,R=cx+w/4,sp=Math.min(34,(H-ty-30)/3.4);
+ g.fillStyle=C.park;g.fillRect(0,0,W,H);g.fillStyle=C.road;g.fillRect(cx-w/2,0,w,H);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(cx-w/2+5,0);g.lineTo(cx-w/2+5,H);g.moveTo(cx+w/2-5,0);g.lineTo(cx+w/2-5,H);g.stroke();
+ g.strokeStyle='#ffc72e';g.setLineDash([16,14]);g.lineDashOffset=-clock*90%30;g.beginPath();g.moveTo(cx,0);g.lineTo(cx,H);g.stroke();g.setLineDash([]);
+ const y0=ty-30,y1=y0-seen*sc;g.fillStyle='#38d37f55';g.fillRect(cx-w/2+7,y1,w/2-9,y0-y1+30);if(!S.all){g.fillStyle='#ff4a3d44';g.fillRect(cx-w/2+7,0,w/2-9,y1)}
+ const n=o.filter(x=>x.ok).length,cyc=n*1.6+5,t=run||clock?(clock*2.86)%cyc:0,oy=y0-S.dist*sc;
+ g.globalAlpha=S.all?1:.35;box(L,oy-8+(n?0:0),-Math.PI/2,20,14,'#ff8d82');g.globalAlpha=1;
+ box(R,ty,Math.PI/2,52,24,'#8a94a3');box(R,ty-20,Math.PI/2,11,22,'#c9d0d9');
+ o.forEach((x,i)=>{const y=ty+44+sp*i;let X=R,Y=y;if(x.ok){const p=(t-(x.ord-1)*1.6-.6)/3;Y=y+(ty-56-24*(n-x.ord)-y)*ease(p);X=R+(L-R)*ease(p*4)*(1-ease((p-.72)*4))}box(X,Y,Math.PI/2,22,14,x.ok?'#5b93ff':'#f4f6f8');
+  g.font='700 13px Figtree,sans-serif';g.textAlign='left';g.fillStyle=C.lab;g.fillText(x.k+': '+(x.ok?tr('turno ','turn ')+x.ord:tr('espera','waits')),cx+w/2+10,y+5)});
+ g.textAlign='right';g.font='600 13px Figtree,sans-serif';g.fillStyle=C.lab;g.fillText(S.all?tr('Ruta libre','Clear road'):tr('Visto por cámara','Seen by camera'),cx-w/2-8,(y0+y1)/2+4);g.fillText(S.dist+' m',cx-w/2-8,Math.max(104,oy-4));if(!S.all&&S.dist>CAM+300)g.fillText(tr('Sin datos','No data'),cx-w/2-8,(oy+y1)/2+6)}
+// ---- maniobras y accidente ----
+function ring(x,y,c,z,R=26){g.strokeStyle=c;g.lineWidth=2.5;g.globalAlpha=1-z;g.beginPath();g.arc(x,y,12+z*R,0,7);g.stroke();g.globalAlpha=1}
+function lanes(C,n){const cx=W/2,w=n*52;g.fillStyle=C.park;g.fillRect(0,0,W,H);g.fillStyle=C.road;g.fillRect(cx-w/2,0,w,H);g.strokeStyle='#fff';g.lineWidth=3;for(const s of[-1,1]){g.beginPath();g.moveTo(cx+s*(w/2-5),0);g.lineTo(cx+s*(w/2-5),H);g.stroke()}g.setLineDash([18,18]);g.lineDashOffset=-clock*330%36;for(let i=1;i<n;i++){g.beginPath();g.moveTo(cx-w/2+i*52,0);g.lineTo(cx-w/2+i*52,H);g.stroke()}g.setLineDash([]);return i=>cx-w/2+52*(i+.5)}
+function plan(p,c){g.strokeStyle=c;g.lineWidth=4;g.setLineDash([3,9]);g.lineCap='round';g.beginPath();g.moveTo(...p[0]);g.bezierCurveTo(...p[1],...p[2],...p[3]);g.stroke();g.setLineDash([])}
+function moves(C){const t=run||clock?(clock*2.86)%6:2.4,z=(clock*4)%1,ME='#5b93ff',OT='#ffc72e',my=90+(H-90)*.66;
+ if(S.kind===0){const{cx,cy,w}=streets(C);g.fillStyle=C.block;g.fillRect(0,cy+w/2,cx-w/2,H);g.fillStyle=C.lab;g.globalAlpha=.25;g.fillRect(10,cy+w/2+12,cx-w/2-22,H);g.globalAlpha=1;const stop=cy+w/2+22,bx=cx-W*.5+(t/2.6)*(W*.5);
+  let y,b=bx,hit=false;if(S.adv)y=t<1.8?H+20-(H+20-stop)*ease(t/1.8):t<3.6?stop:stop-(t-3.6)*220;else{y=H+20-(H+20-cy-14)*Math.min(1,t/2.45);if(t>2.45){b=cx-W*.5+(2.45/2.6)*(W*.5)-4;hit=true}}
+  if(S.adv&&t<2.6)ring(b,cy,'#ffc72e',z);box(b,cy,0,28,18,OT);box(cx,y,Math.PI/2,28,18,ME);if(hit){g.fillStyle=C.lab;g.font='700 14px Figtree,sans-serif';g.textAlign='left';g.fillText(tr('Crash','Crash'),cx+w/2+22,cy+w/2+24);ring(cx,cy+4,'#ff4a3d',z)}
+  g.fillStyle=C.lab;g.font='700 13px Figtree,sans-serif';g.textAlign='left';g.fillText(tr('Edificio','Building'),22,cy+w/2+34);return}
+ const L=lanes(C,2);
+ if(S.kind===1){const s=S.adv?ease((t-2.4)/1.6):ease((t-2.4)/.7),back=S.adv?62*ease(t/2.2):t>2.7?40*ease((t-2.7)/.6):0,ox=L(1)+(L(0)-L(1))*s,oy=my-40,yy=my+back-(S.adv?0:0);
+  if(S.adv&&t<3.6)plan([[L(1),oy-16],[L(1),oy-60],[L(0),oy-40],[L(0),oy-100]],OT);box(ox,oy,Math.PI/2,30,18,OT);box(L(0),yy,Math.PI/2,30,18,ME);if(S.adv&&t<2.4)ring(ox,oy,OT,z);
+  if(!S.adv&&t>2.7&&t<5){g.fillStyle='#ff2a1a';g.fillRect(L(0)-8,yy+13,5,4);g.fillRect(L(0)+3,yy+13,5,4);ring(L(0),yy,'#ff4a3d',z)}return}
+ const cx=W/2,px=L(1)+44,sl=ease((t-1.8)/1.6),oy=my-110+(S.adv?0:46)*sl,ox=L(1)+(px-L(1))*ease((t-2.6)/1.4);g.fillStyle=C.road;g.fillRect(L(1)+26,oy-34,34,72);
+ const mx=S.adv?L(1)+(L(0)-L(1))*ease((t-.8)/1.3):L(1),yy=S.adv?my-190*ease((t-2.4)/2.6):my-8*0;if(S.adv&&t<3)plan([[L(1),oy-14],[L(1),oy-44],[px,oy-40],[px,oy-8]],OT);
+ box(ox,oy,Math.PI/2,30,18,OT);box(mx,yy,Math.PI/2,30,18,ME);if(S.adv&&t<2.4)ring(ox,oy,OT,z);if(!S.adv&&t>2.1&&t<5){g.fillStyle='#ff2a1a';g.fillRect(mx-8,yy+13,5,4);g.fillRect(mx+3,yy+13,5,4);ring(mx,yy,'#ff4a3d',z)}}
+function say(a,b,c){if($('n1').textContent!==a){$('n1').textContent=a}if($('n2').textContent!==b)$('n2').textContent=b;$('nav').className=c||''}
+function crash(C){const L=lanes(C,2),t=run||clock?clock*2.86:20,out=ease((t-2.4)/1.4),my=90+(H-90)*.55,x=L(1)+92*out,y=H+30-(H+30-my)*ease(t/3.4),z=(clock*4)%1,cx=W/2;
+ g.fillStyle=C.water;g.globalAlpha=.55;g.fillRect(L(1)+58,0,14,H);g.globalAlpha=1;g.fillStyle=C.lab;g.font='600 13px Figtree,sans-serif';g.textAlign='right';
+ const left=Math.ceil(13.8-t),sent=t>13.8;box(x,y,Math.PI/2-.9*out,30,18,'#5b93ff');if(t>3.8&&!S.okey)ring(x,y,'#ff4a3d',z,sent?70:26);
+ if(S.lost&&sent&&!S.okey){const p=((t-14)/5),yy=H+40-(H+140)*p;if(p<1.4){box(L(1),yy,Math.PI/2,30,18,'#ffc72e');if(Math.abs(yy-y)<110){g.strokeStyle='#ffc72e';g.lineWidth=3;g.setLineDash([3,8]);g.beginPath();g.moveTo(x,y);g.lineTo(L(1),yy);g.stroke();g.setLineDash([])}}}
+ if(S.okey)say(tr('Aviso cancelado','Alert cancelled'),tr('Nadie fue llamado','Nobody was called'));
+ else if(t<3.8)say(tr('Viaje normal','Normal trip'),tr('Posición guardada cada 10 segundos','Position saved every 10 seconds'));
+ else if(!sent)say(tr('Choque detectado. ¿Estás bien?','Crash detected. Are you OK?'),tr(`Llamamos a emergencias en ${Math.max(1,left)}`,`Calling emergency services in ${Math.max(1,left)}`),'alert');
+ else if(S.lost&&t<17.6)say(tr('Sin señal','No signal'),tr('Buscando un auto cercano que avise','Looking for a nearby car to pass it on'),'alert');
+ else say(tr('Ayuda en camino','Help on the way'),S.lost?tr('Otro auto transmitió tu posición','Another car sent your position'):tr('Emergencias tiene tu posición exacta','Emergency services have your exact position'))}
+function loop(t){if(run){clock+=Math.min(.05,(t-last)/1000)*.35;draw()}last=t;requestAnimationFrame(loop)}
+function icon(){$('play').innerHTML=`<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="${run?'M4 2h4v16H4zM12 2h4v16h-4z':'M5 2l13 8-13 8z'}"/></svg>`;$('play').setAttribute('aria-label',run?'Pause animation':'Play animation')}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.id==='play'){run=!run;icon();return}
+ if(d.g){S.tab=TABS.find(t=>t[2]===+d.g)[0];clock=0;bk={};ui();return}
+ if(d.act){S.okey=d.act==='ok'?1:0;if(!S.okey)clock=0;ui(1);return}
+ if(d.tab){S.tab=d.tab;clock=0;bk={};ui();return}
+ if(d.k){S[d.k]=+d.v;bk={};S.okey=0;if(d.k!=='turn')clock=0;ui(1);document.querySelector(`[data-k="${d.k}"][data-v="${d.v}"]`)?.focus()}
+ if(d.r){const i=+d.r;if(S.riders.includes(i))S.riders=S.riders.filter(x=>x!==i);else if(S.riders.length<3)S.riders.push(i);ui(1);document.querySelector(`[data-r="${i}"]`)?.focus()}});
+const UNIT={share:'%',gap:' m',dist:' m',free:'',cross:'',vel:' km/h',lost:' km'},LAB={vel:'velv',lost:'lostv',share:'sv',gap:'gv',dist:'distv',free:'freev',cross:'crossv'};
+document.addEventListener('input',e=>{const i=e.target.id;if(i in UNIT)$(LAB[i]).textContent=e.target.value+UNIT[i]});
+document.addEventListener('change',e=>{const i=e.target.id;if(i in UNIT){S[i]=+e.target.value;if(i==='share')S.col=1;S.okey=0;bk={};clock=0;ui(1)}});
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const start=d=>{if(d&&d.tab)Object.assign(S,d);icon();ui();const ro=new ResizeObserver(size);ro.observe($('map'));requestAnimationFrame(loop)};
+const LINK={routing:'ruteo',works:'obra',junction:'cruce',lights:'luces',manoeuvres:'manio',braking:'freno',crash:'choque',ambulance:'amb',overtaking:'pasar',assistant:'asis',parking:'park',ride:'pool'};
+const linked=()=>LINK[location.hash.slice(1)];addEventListener('hashchange',()=>{if(linked()){S.tab=linked();clock=0;bk={};ui()}});
+start({tab:linked()||'ruteo'});
+}
+</script></body></html>
